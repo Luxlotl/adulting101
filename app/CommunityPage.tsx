@@ -19,6 +19,8 @@ interface PostItem {
   tags: string[];
   commentsCount: number;
   comments: CommentItem[];
+  likes: number;
+  isLiked: boolean;
 }
 
 export default function CommunityPage(): React.JSX.Element {
@@ -26,6 +28,7 @@ export default function CommunityPage(): React.JSX.Element {
   const [isComposerOpen, setIsComposerOpen] = useState<boolean>(false);
   const [composerText, setComposerText] = useState<string>('');
   const [composerTags, setComposerTags] = useState<string>('');
+  const [replyTexts, setReplyTexts] = useState<{[postId: string]: string}>({});
   const scrollRef = useRef<ScrollView | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([
     {
@@ -35,6 +38,8 @@ export default function CommunityPage(): React.JSX.Element {
       text: "Just got my Digital Driver's License approved! Here's a quick walkthrough of the process.",
       tags: ['#Digital ID', '#Success'],
       commentsCount: 4,
+      likes: 12,
+      isLiked: false,
       comments: [
         { id: 'c1', user: 'Mike Johnson', ago: '1h Ago', text: 'Congrats! How long did the whole process take?' },
         { id: 'c2', user: 'John Doe', ago: '45m Ago', text: 'About 7 business days from submission to approval.' },
@@ -44,9 +49,11 @@ export default function CommunityPage(): React.JSX.Element {
       id: 'p2',
       user: 'Alex Rivera',
       ago: '4h Ago',
-      text: "PSA: Don’t make the same mistakes I did – bring photocopies.",
+      text: "PSA: Don't make the same mistakes I did – bring photocopies.",
       tags: ['#CommunityHelp'],
       commentsCount: 2,
+      likes: 8,
+      isLiked: true,
       comments: [],
     },
     {
@@ -56,6 +63,8 @@ export default function CommunityPage(): React.JSX.Element {
       text: 'Looking for advice on passport renewal timelines.',
       tags: ['#Travel', '#Passport'],
       commentsCount: 0,
+      likes: 5,
+      isLiked: false,
       comments: [],
     },
   ]);
@@ -74,6 +83,8 @@ export default function CommunityPage(): React.JSX.Element {
       text,
       tags: parsed.length ? parsed : ['#General'],
       commentsCount: 0,
+      likes: 0,
+      isLiked: false,
       comments: [],
     };
 
@@ -87,6 +98,50 @@ export default function CommunityPage(): React.JSX.Element {
         scrollRef.current.scrollTo({ y: 0, animated: true });
       }
     }, 0);
+  };
+
+  const handleReply = (postId: string): void => {
+    const replyText = replyTexts[postId]?.trim();
+    if (!replyText) return;
+
+    const newComment: CommentItem = {
+      id: `c-${Date.now()}`,
+      user: 'You',
+      ago: 'Just now',
+      text: replyText,
+    };
+
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              comments: [...post.comments, newComment],
+              commentsCount: post.commentsCount + 1,
+            }
+          : post
+      )
+    );
+
+    setReplyTexts((prev) => ({ ...prev, [postId]: '' }));
+  };
+
+  const handleLike = (postId: string): void => {
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              isLiked: !post.isLiked,
+              likes: post.isLiked ? post.likes - 1 : post.likes + 1,
+            }
+          : post
+      )
+    );
+  };
+
+  const handleReplyTextChange = (postId: string, text: string): void => {
+    setReplyTexts((prev) => ({ ...prev, [postId]: text }));
   };
 
   return (
@@ -149,6 +204,36 @@ export default function CommunityPage(): React.JSX.Element {
                 <Ionicons name="chatbubble-outline" size={20} color="#0C2057" />
                 <Text style={styles.actionText}>{post.commentsCount}</Text>
               </View>
+              <TouchableOpacity style={styles.actionItem} onPress={() => handleLike(post.id)}>
+                <Ionicons 
+                  name={post.isLiked ? "heart" : "heart-outline"} 
+                  size={20} 
+                  color={post.isLiked ? "#FF6B6B" : "#0C2057"} 
+                />
+                <Text style={styles.actionText}>{post.likes}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.replyContainer}>
+              <TextInput
+                value={replyTexts[post.id] || ''}
+                onChangeText={(text) => handleReplyTextChange(post.id, text)}
+                placeholder="Reply..."
+                placeholderTextColor="#9CA3AF"
+                style={styles.replyInput}
+                multiline
+              />
+              <TouchableOpacity 
+                style={styles.replyButton} 
+                onPress={() => handleReply(post.id)}
+                disabled={!replyTexts[post.id]?.trim()}
+              >
+                <Ionicons 
+                  name="paper-plane" 
+                  size={16} 
+                  color={replyTexts[post.id]?.trim() ? "#FFFFFF" : "#9CA3AF"} 
+                />
+              </TouchableOpacity>
             </View>
 
             {post.comments.map((c) => (
@@ -276,6 +361,30 @@ const styles = StyleSheet.create({
   actionsRow: { flexDirection: 'row', gap: 16, marginBottom: 10 },
   actionItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   actionText: { fontSize: 12, color: '#687076' },
+  replyContainer: { 
+    flexDirection: 'row', 
+    alignItems: 'flex-end', 
+    gap: 8, 
+    marginBottom: 8,
+    backgroundColor: '#F7F8FA',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  replyInput: { 
+    flex: 1, 
+    fontSize: 14, 
+    color: '#2A3342',
+    maxHeight: 80,
+    minHeight: 36,
+  },
+  replyButton: { 
+    backgroundColor: '#0C2057', 
+    borderRadius: 8, 
+    paddingHorizontal: 8, 
+    paddingVertical: 6,
+    opacity: 1,
+  },
   commentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 8 },
   commentAvatar: { width: 18, height: 18, borderRadius: 9 },
   commentBubble: { flex: 1, backgroundColor: '#F7F8FA', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
